@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Genesys Cloud Embeddable Framework Host</title>
+  <style>
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #fff;
+    }
+    iframe {
+      display: block;
+      width: 100%;
+      height: 100%;
+      border: 0;
+    }
+  </style>
+</head>
+<body>
+  <iframe
+    id="softphone"
+    title="Genesys Cloud"
+    allow="camera *; microphone *; autoplay *; hid *; local-network-access *; local-network *; loopback-network *">
+  </iframe>
+
+  <script>
+    (() => {
+      const params = new URLSearchParams(window.location.search);
+      const region = params.get("region") || "mypurecloud.ie";
+      const mode = params.get("mode") || "LocalSecure";
+      const integration = params.get("integration") || "";
+      const crm = mode.toLowerCase() === "private" && integration
+        ? integration
+        : "framework-local-secure";
+      const genesysOrigin = `https://apps.${region}`;
+      const iframe = document.getElementById("softphone");
+
+      iframe.src =
+        `${genesysOrigin}/crm/index.html` +
+        `?crm=${encodeURIComponent(crm)}` +
+        "&enableFrameworkClientId=true" +
+        "&dedicatedLoginWindow=true";
+
+      function postToWpf(payload) {
+        if (window.chrome && window.chrome.webview) {
+          window.chrome.webview.postMessage(
+            typeof payload === "string" ? payload : JSON.stringify(payload));
+        }
+      }
+
+      // Embeddable Framework -> host page -> WPF
+      window.addEventListener("message", (event) => {
+        if (event.origin !== genesysOrigin) {
+          return;
+        }
+        postToWpf(event.data);
+      });
+
+      // WPF -> host page -> Embeddable Framework
+      if (window.chrome && window.chrome.webview) {
+        window.chrome.webview.addEventListener("message", (event) => {
+          const payload = typeof event.data === "string"
+            ? event.data
+            : JSON.stringify(event.data);
+          iframe.contentWindow.postMessage(payload, genesysOrigin);
+        });
+      }
+
+      iframe.addEventListener("load", () => {
+        postToWpf({
+          type: "hostReady",
+          data: { region, mode, crm }
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
