@@ -4,3 +4,6 @@ obj/
 *.user
 *.suo
 TestResults/
+
+# Local secrets / machine-specific configuration (Genesys OAuth ClientId)
+**/appsettings.local.json
